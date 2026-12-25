@@ -1,0 +1,41 @@
+name: Build BIOS
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LLVM_VERSION: 23
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLVM
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$LLVM_VERSION"
+          sudo apt-get install -y "llvm-$LLVM_VERSION" "lld-$LLVM_VERSION"
+          echo "/usr/lib/llvm-$LLVM_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: |
+          clang --version
+          make -j"$(nproc)"
+
+      - name: Check image
+        run: |
+          test "$(stat -c %s build/OpenPS2BIOS.bin)" -eq 4194304
+          sha256sum build/OpenPS2BIOS.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenPS2BIOS
+          path: build/OpenPS2BIOS.bin
+          if-no-files-found: error
